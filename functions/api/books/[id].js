@@ -34,25 +34,83 @@ async function verifySession(secret, token) {
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
+
+async function isAuthorized(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (!token || !env.ADMIN_TOKEN) return false;
+  return (await verifySession(env.ADMIN_TOKEN, token)) || token === env.ADMIN_TOKEN;
+}
 
 export async function onRequestOptions() {
   return new Response(null, { headers: corsHeaders });
 }
 
+export async function onRequestPut(context) {
+  const { request, env, params } = context;
+
+  if (!(await isAuthorized(request, env))) {
+    return Response.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: corsHeaders }
+    );
+  }
+
+  const id = params.id;
+  if (!id) {
+    return Response.json(
+      { error: "Book ID haikupatikana." },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const body = await request.json();
+  const {
+    title,
+    author,
+    section = "my_books",
+    status = "",
+    description,
+    cover_url,
+    buy_url
+  } = body;
+
+  if (!title || !author || !description || !cover_url || !buy_url) {
+    return Response.json(
+      { error: "Tafadhali jaza sehemu zote muhimu." },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const updated = await env.DB.prepare(
+    `UPDATE books
+     SET title = ?, author = ?, section = ?, status = ?, description = ?, cover_url = ?, buy_url = ?
+     WHERE id = ?
+     RETURNING *`
+  )
+    .bind(title, author, section, status, description, cover_url, buy_url, id)
+    .first();
+
+  if (!updated) {
+    return Response.json(
+      { error: "Kitabu hakikupatikana kwenye database." },
+      { status: 404, headers: corsHeaders }
+    );
+  }
+
+  return Response.json(
+    { message: "Taarifa za kitabu zimesasishwa!", book: updated },
+    { headers: corsHeaders }
+  );
+}
+
 export async function onRequestDelete(context) {
   const { request, env, params } = context;
 
-  const auth = request.headers.get("Authorization") || "";
-  const token = auth.replace(/^Bearer\s+/i, "").trim();
-  const isAuth =
-    token &&
-    env.ADMIN_TOKEN &&
-    ((await verifySession(env.ADMIN_TOKEN, token)) || token === env.ADMIN_TOKEN);
-
-  if (!isAuth) {
+  if (!(await isAuthorized(request, env))) {
     return Response.json(
       { error: "Unauthorized" },
       { status: 401, headers: corsHeaders }
