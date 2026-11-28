@@ -191,9 +191,16 @@
       margin-top: 0.35rem;
     }
 
-    .btn-submit {
+    .form-actions {
+      display: flex;
+      gap: 0.75rem;
       margin-top: 1.4rem;
-      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .btn-submit {
+      flex: 1;
+      min-width: 200px;
       padding: 0.88rem 1.2rem;
       border: none;
       border-radius: 10px;
@@ -210,6 +217,22 @@
     }
 
     .btn-submit:hover { background: var(--gold-hover); }
+
+    .btn-cancel {
+      padding: 0.88rem 1.1rem;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-cancel:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
 
     .status-msg {
       margin-top: 1rem;
@@ -245,16 +268,37 @@
       margin-left: 0.4rem;
     }
 
-    .btn-delete {
-      background: rgba(239, 68, 68, 0.14);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      padding: 0.5rem 0.85rem;
+    .row-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .btn-edit {
+      background: rgba(234, 179, 8, 0.14);
+      color: #fde047;
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      padding: 0.5rem 0.8rem;
       border-radius: 8px;
       font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
-      flex-shrink: 0;
+    }
+
+    .btn-edit:hover {
+      background: var(--gold);
+      color: #090d16;
+    }
+
+    .btn-delete {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 0.5rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
     }
 
     .btn-delete:hover {
@@ -281,15 +325,17 @@
         <label for="loginPassword">Admin Password</label>
         <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Enter your password" />
 
-        <button type="submit" class="btn-submit">
-          <i class="fa-solid fa-right-to-bracket"></i> Log In
-        </button>
+        <div class="form-actions">
+          <button type="submit" class="btn-submit">
+            <i class="fa-solid fa-right-to-bracket"></i> Log In
+          </button>
+        </div>
         <div class="status-msg" id="loginMsg"></div>
       </form>
     </div>
   </div>
 
-  <!-- DASHBOARD VIEW (Shown after login) -->
+  <!-- DASHBOARD VIEW -->
   <div class="container hidden" id="dashboardView">
     <div class="top-bar">
       <a href="index.html" class="brand">John Mgonja <span>Admin</span></a>
@@ -300,8 +346,8 @@
     </div>
 
     <div class="panel">
-      <h1>Add New Book</h1>
-      <p class="subtitle">Publish directly to Cloudflare D1 and update the live site automatically.</p>
+      <h1 id="formHeading">Add New Book</h1>
+      <p class="subtitle" id="formSubtitle">Publish directly to Cloudflare D1 and update the live site automatically.</p>
 
       <form id="bookForm">
         <div class="grid-2">
@@ -339,7 +385,7 @@
           </div>
           <div class="cover-controls">
             <input type="file" id="coverFile" accept="image/*" />
-            <div class="hint">Upload an image from your device — it will be cropped &amp; resized to 600×900 automatically.</div>
+            <div class="hint">Upload a new image to auto-format to 600×900, or keep the current cover below.</div>
 
             <label for="cover_url" style="margin-top: 0.75rem;">Or Cover Image Path / URL</label>
             <input type="text" id="cover_url" required placeholder="e.g. images/book-cover.jpg or auto-filled after upload" />
@@ -349,16 +395,21 @@
         <label for="buy_url">Selar / Buy Link</label>
         <input type="url" id="buy_url" required placeholder="https://selar.com/..." />
 
-        <button type="submit" class="btn-submit">
-          <i class="fa-solid fa-cloud-arrow-up"></i> Save Book to Database
-        </button>
+        <div class="form-actions">
+          <button type="submit" class="btn-submit" id="submitBtn">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Save Book to Database
+          </button>
+          <button type="button" class="btn-cancel hidden" id="cancelEditBtn">
+            Cancel Edit
+          </button>
+        </div>
         <div class="status-msg" id="statusMsg"></div>
       </form>
     </div>
 
     <div class="panel">
       <h2>Books in Database</h2>
-      <p class="subtitle">Manage items currently stored in D1.</p>
+      <p class="subtitle">Edit or delete items currently stored in D1.</p>
       <div id="adminBookList">Loading books...</div>
     </div>
   </div>
@@ -369,6 +420,9 @@
     const SESSION_KEY = "jm_admin_session_token";
     const EXP_KEY = "jm_admin_session_exp";
 
+    let editingBookId = null;
+    let cachedBooks = [];
+
     const loginView = document.getElementById("loginView");
     const dashboardView = document.getElementById("dashboardView");
     const loginForm = document.getElementById("loginForm");
@@ -377,6 +431,10 @@
     const logoutBtn = document.getElementById("logoutBtn");
 
     const form = document.getElementById("bookForm");
+    const formHeading = document.getElementById("formHeading");
+    const formSubtitle = document.getElementById("formSubtitle");
+    const submitBtn = document.getElementById("submitBtn");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
     const statusMsg = document.getElementById("statusMsg");
     const listEl = document.getElementById("adminBookList");
     const coverFileInput = document.getElementById("coverFile");
@@ -419,6 +477,21 @@
       }
     }
 
+    function resetEditMode() {
+      editingBookId = null;
+      form.reset();
+      updatePreview("");
+      formHeading.textContent = "Add New Book";
+      formSubtitle.textContent = "Publish directly to Cloudflare D1 and update the live site automatically.";
+      submitBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Save Book to Database';
+      cancelEditBtn.classList.add("hidden");
+    }
+
+    cancelEditBtn.addEventListener("click", () => {
+      resetEditMode();
+      statusMsg.textContent = "";
+    });
+
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       loginMsg.style.color = "#eab308";
@@ -448,6 +521,7 @@
 
     logoutBtn.addEventListener("click", () => {
       clearSession();
+      resetEditMode();
       showLogin("Logged out.");
     });
 
@@ -525,14 +599,14 @@
           return;
         }
         const data = await res.json();
-        const books = data.books || [];
+        cachedBooks = data.books || [];
 
-        if (!books.length) {
+        if (!cachedBooks.length) {
           listEl.innerHTML = "<p>No books saved in D1 yet. Add your first book above.</p>";
           return;
         }
 
-        listEl.innerHTML = books.map(b => {
+        listEl.innerHTML = cachedBooks.map(b => {
           const coverLabel = b.cover_url && b.cover_url.startsWith("data:image/")
             ? "Uploaded 600×900 Cover"
             : b.cover_url;
@@ -543,9 +617,14 @@
                 <span class="badge">${b.section === "other_authors" ? "Other Authors" : "My Books"}</span><br/>
                 <small>By ${b.author}${b.status ? " • " + b.status : ""} • ${coverLabel}</small>
               </div>
-              <button type="button" class="btn-delete" onclick="deleteBook(${b.id})">
-                <i class="fa-solid fa-trash"></i> Delete
-              </button>
+              <div class="row-actions">
+                <button type="button" class="btn-edit" onclick="startEditBook(${b.id})">
+                  <i class="fa-solid fa-pen"></i> Edit
+                </button>
+                <button type="button" class="btn-delete" onclick="deleteBook(${b.id})">
+                  <i class="fa-solid fa-trash"></i> Delete
+                </button>
+              </div>
             </div>
           `;
         }).join("");
@@ -553,6 +632,30 @@
         listEl.innerHTML = "<p>API unreachable. Check your Cloudflare Worker deployment.</p>";
       }
     }
+
+    window.startEditBook = function(id) {
+      const book = cachedBooks.find(b => Number(b.id) === Number(id));
+      if (!book) return;
+
+      editingBookId = book.id;
+      document.getElementById("section").value = book.section || "my_books";
+      document.getElementById("status").value = book.status || "";
+      document.getElementById("title").value = book.title || "";
+      document.getElementById("author").value = book.author || "";
+      document.getElementById("description").value = book.description || "";
+      coverUrlInput.value = book.cover_url || "";
+      document.getElementById("buy_url").value = book.buy_url || "";
+      coverFileInput.value = "";
+      updatePreview(book.cover_url || "");
+
+      formHeading.textContent = "Edit Book: " + book.title;
+      formSubtitle.textContent = "Update fields below and click Update Book to save changes to D1.";
+      submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> Update Book';
+      cancelEditBtn.classList.remove("hidden");
+      statusMsg.textContent = "";
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
 
     window.deleteBook = async function(id) {
       const token = getSessionToken();
@@ -573,6 +676,9 @@
       }
 
       if (res.ok) {
+        if (Number(editingBookId) === Number(id)) {
+          resetEditMode();
+        }
         loadAdminBooks();
       } else {
         alert("Delete failed.");
@@ -587,8 +693,9 @@
         return;
       }
 
+      const isEditing = editingBookId !== null;
       statusMsg.style.color = "#eab308";
-      statusMsg.textContent = "Saving book...";
+      statusMsg.textContent = isEditing ? "Updating book..." : "Saving book...";
 
       const payload = {
         section: document.getElementById("section").value,
@@ -600,9 +707,12 @@
         buy_url: document.getElementById("buy_url").value.trim()
       };
 
+      const endpoint = isEditing ? `/api/books/${editingBookId}` : "/api/books";
+      const method = isEditing ? "PUT" : "POST";
+
       try {
-        const res = await fetch("/api/books", {
-          method: "POST",
+        const res = await fetch(endpoint, {
+          method,
           headers: {
             "Content-Type": "application/json",
             "Authorization": "Bearer " + token
@@ -619,13 +729,14 @@
 
         if (res.ok) {
           statusMsg.style.color = "#22c55e";
-          statusMsg.textContent = "Saved! The book is now live on your site.";
-          form.reset();
-          updatePreview("");
+          statusMsg.textContent = isEditing
+            ? "Updated! Changes are now live on your site."
+            : "Saved! The book is now live on your site.";
+          resetEditMode();
           loadAdminBooks();
         } else {
           statusMsg.style.color = "#f87171";
-          statusMsg.textContent = data.error || "Failed to save book.";
+          statusMsg.textContent = data.error || "Failed to save changes.";
         }
       } catch {
         statusMsg.style.color = "#f87171";
