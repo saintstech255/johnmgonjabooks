@@ -27,21 +27,11 @@ const CONFIG = {
   setTimeout(onReady, 6000);  // safety fallback
 })();
 
-/* ===== WhatsApp pre-filled order links (Only for your books) ===== */
-function attachWhatsAppLinks(root) {
-  const scope = root || document;
-  scope.querySelectorAll("#books .book").forEach(function (card) {
-    const title = card.dataset.title;
-    const msg = 'Hello John, I would like to order the book "' + title + '". Please share the price and delivery details.';
-    const link = card.querySelector("[data-wa]");
-    if (link) link.href = "https://wa.me/" + CONFIG.whatsapp + "?text=" + encodeURIComponent(msg);
-  });
-}
-attachWhatsAppLinks(document);
-
 /* ===== Email link from config ===== */
 const mail = document.getElementById("mail");
 if (mail) { mail.href = "mailto:" + CONFIG.email; mail.textContent = CONFIG.email; }
+const contactWhatsApp = document.getElementById("contact-whatsapp");
+if (contactWhatsApp) contactWhatsApp.href = "https://wa.me/" + CONFIG.whatsapp;
 
 /* ===== Footer year ===== */
 document.getElementById("yr").textContent = new Date().getFullYear();
@@ -153,15 +143,11 @@ function renderMyBooksFromD1(booksList) {
           <a class="btn btn-amz" href="${book.buy_url}" target="_blank" rel="noopener">
             <i class="fa-solid fa-bag-shopping"></i> Buy Here
           </a>
-          <a class="btn btn-wa" data-wa href="#" target="_blank" rel="noopener">
-            <i class="fa-brands fa-whatsapp"></i> Order via WhatsApp
-          </a>
         </div>
       </article>
     `;
   }).join("");
 
-  attachWhatsAppLinks(myBooksGrid);
   observeReveals(myBooksGrid);
 }
 
