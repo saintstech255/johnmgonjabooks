@@ -388,6 +388,81 @@
       .row-actions button { flex:1; }
     }
 
+
+    /* ===== SPACE COMMAND CENTER BACKGROUND ===== */
+    html { min-height:100%; background:#030914; }
+    body {
+      position:relative; isolation:isolate; min-height:100vh;
+      background:transparent!important; overflow-x:hidden;
+    }
+    body::before {
+      content:""; position:fixed; inset:-4%;
+      z-index:-2; pointer-events:none;
+      background-image:url("/images/admin-space-background.webp");
+      background-size:cover; background-position:center center; background-repeat:no-repeat;
+      transform-origin:center;
+      animation:spaceDrift 70s ease-in-out infinite alternate;
+      will-change:transform,background-position;
+    }
+    body::after {
+      content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+      background:linear-gradient(90deg,rgba(2,8,20,.56),rgba(2,8,20,.24) 52%,rgba(2,8,20,.46)),
+                 linear-gradient(0deg,rgba(2,7,17,.48),rgba(2,7,17,.08) 48%,rgba(2,7,17,.25));
+    }
+    @keyframes spaceDrift {
+      0% { transform:scale(1.02) translate3d(-.4%,0,0); background-position:48% 50%; }
+      50% { transform:scale(1.075) translate3d(.25%,-.35%,0); background-position:52% 48%; }
+      100% { transform:scale(1.12) translate3d(.55%,.25%,0); background-position:55% 52%; }
+    }
+    .container { position:relative; z-index:1; }
+    .top-bar { background:rgba(5,12,25,.38);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px 20px;backdrop-filter:blur(12px); }
+    .admin-welcome {
+      background:linear-gradient(110deg,rgba(5,13,28,.55),rgba(7,18,35,.30) 72%),rgba(7,15,29,.36)!important;
+      border-color:rgba(181,207,235,.22)!important;
+      backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
+    }
+    .admin-sidebar {
+      background:rgba(5,12,24,.54)!important;
+      border-color:rgba(190,213,238,.2)!important;
+      backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    }
+    .admin-section .panel {
+      background:rgba(7,15,29,.48)!important;
+      border-color:rgba(190,213,238,.18)!important;
+      backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);
+    }
+    .overview-card {
+      background:rgba(9,20,37,.43)!important;
+      border-color:rgba(190,213,238,.19)!important;
+      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    }
+    .sidebar-menu button.active { background:linear-gradient(100deg,rgba(212,180,119,.23),rgba(212,180,119,.07)); }
+    .sidebar-menu button:hover,.overview-card:hover { background-color:rgba(20,37,58,.58); }
+    body.light-theme::after {
+      background:linear-gradient(90deg,rgba(8,18,34,.30),rgba(8,18,34,.10) 52%,rgba(8,18,34,.25)),
+                 linear-gradient(0deg,rgba(8,18,34,.25),rgba(8,18,34,.02) 48%,rgba(8,18,34,.12));
+    }
+    body.light-theme .admin-welcome,body.light-theme .admin-sidebar,
+    body.light-theme .admin-section .panel,body.light-theme .overview-card {
+      background:rgba(242,247,252,.68)!important;
+      border-color:rgba(255,255,255,.5)!important;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    }
+    body.light-theme .admin-welcome h1,body.light-theme .admin-section h2,
+    body.light-theme .overview-card strong { color:#17263a; }
+    body.light-theme .admin-welcome p,body.light-theme .admin-section .subtitle,
+    body.light-theme .overview-card span { color:#34465d; }
+    body.light-theme .sidebar-menu button { color:#34465d; }
+    body.light-theme .sidebar-menu button.active { color:#17263a;background:rgba(212,180,119,.24); }
+    @media(max-width:900px) {
+      body::before { background-position:58% center; }
+      .top-bar { padding:12px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      body::before { animation:none;transform:none; }
+      .admin-section { animation:none; }
+    }
+
   </style>
 </head>
 <body>
