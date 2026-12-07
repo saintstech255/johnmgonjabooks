@@ -100,7 +100,8 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function safeHttpUrl(value) {
+function safeHttpUrl(value, allowDataImage = false) {
+  if (allowDataImage && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(String(value || "")) && String(value).length <= 1500000) return String(value);
   try {
     const url = new URL(String(value), window.location.href);
     return ["http:", "https:"].includes(url.protocol) ? url.href : "#";
@@ -142,7 +143,7 @@ function renderOtherBooksList(booksList) {
   if (!grid) return;
 
   grid.innerHTML = booksList.map(book => {
-    const cover = safeHttpUrl(book.cover_url || book.cover);
+    const cover = safeHttpUrl(book.cover_url || book.cover, true);
     const note = escapeHTML(book.description || book.note || "");
     const title = escapeHTML(book.title || "Untitled");
     const author = escapeHTML(book.author || "");
@@ -181,7 +182,7 @@ function renderMyBooksFromD1(booksList) {
     const author = escapeHTML(book.author || "");
     const status = escapeHTML(book.status || "");
     const description = escapeHTML(book.description || "");
-    const cover = safeHttpUrl(book.cover_url);
+    const cover = safeHttpUrl(book.cover_url, true);
     const buyLink = safeHttpUrl(book.buy_url);
     const meta = author
       ? `<p><strong>By ${author}</strong>${status ? ` • <em>${status}</em>` : ""}<br><br>${description}</p>`
