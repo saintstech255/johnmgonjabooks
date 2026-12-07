@@ -31,7 +31,7 @@ function json(data, status = 200, headers = {}) {
 
 function validUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
-  if (value.startsWith("data:image/")) return /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value) && value.length <= 5_500_000;
+  if (value.startsWith("data:image/")) return /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value) && value.length <= 1_500_000;
   try {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "http:";
@@ -104,7 +104,7 @@ export default {
     if (url.pathname === "/api/books" && (request.method === "POST" || request.method === "PUT")) {
       if (!(await authorized())) return json({ error: "Tafadhali log in kwanza au hakiki session yako." }, 401, corsHeaders);
       const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 6_000_000) return json({ error: "Picha ni kubwa sana. Tumia picha ndogo au URL." }, 413, corsHeaders);
+      if (length > 2_000_000) return json({ error: "Picha ni kubwa sana. Tumia picha ndogo au URL." }, 413, corsHeaders);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, corsHeaders); }
       const checked = cleanBook(body || {});
