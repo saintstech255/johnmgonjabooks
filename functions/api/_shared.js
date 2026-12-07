@@ -35,13 +35,13 @@ export async function verifySession(secret, token) {
 
 export async function isAuthorized(request, env) {
   const header = request.headers.get("Authorization") || "";
-  const token = header.replace(/^Bearer\\s+/i, "").trim();
+  const token = header.replace(/^Bearer\s+/i, "").trim();
   return !!token && await verifySession(env.ADMIN_TOKEN, token);
 }
 
 function validUrl(value, allowDataImage = false) {
   if (typeof value !== "string" || value.length > 2048) return false;
-  if (allowDataImage && /^data:image\\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)) return value.length <= 1_500_000;
+  if (allowDataImage && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)) return value.length <= 1_500_000;
   try {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "http:";
