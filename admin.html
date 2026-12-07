@@ -584,7 +584,7 @@
       layout.className = "dashboard-layout";
       const sidebar = document.createElement("aside");
       sidebar.className = "admin-sidebar";
-      sidebar.innerHTML = '<div class="sidebar-label">Workspace</div><nav class="sidebar-menu" aria-label="Admin sections"><button type="button" class="active" data-section="overview"><i class="fa-solid fa-grid-2"></i> Dashboard</button><button type="button" data-section="add"><i class="fa-solid fa-book-medical"></i> Add New Book</button><button type="button" data-section="books"><i class="fa-solid fa-layer-group"></i> Books in Database</button></nav><div class="sidebar-divider"></div><button type="button" class="theme-toggle" id="themeToggle"><span><i class="fa-solid fa-circle-half-stroke"></i> Theme</span><span class="theme-switch" aria-hidden="true"></span></button>';
+      sidebar.innerHTML = '<div class="sidebar-label">Workspace</div><nav class="sidebar-menu" aria-label="Admin sections"><button type="button" class="active" data-section="overview"><i class="fa-solid fa-grid-2"></i> Dashboard</button><button type="button" data-section="add"><i class="fa-solid fa-book-medical"></i> Add New Book</button><button type="button" data-section="books"><i class="fa-solid fa-layer-group"></i> Books in Database</button><button type="button" data-section="analytics"><i class="fa-solid fa-chart-line"></i> Analytics</button></nav><div class="sidebar-divider"></div><button type="button" class="theme-toggle" id="themeToggle"><span><i class="fa-solid fa-circle-half-stroke"></i> Theme</span><span class="theme-switch" aria-hidden="true"></span></button>';
       const content = document.createElement("div");
       content.className = "admin-content";
       const overview = document.createElement("section");
@@ -599,14 +599,58 @@
       books.className = "admin-section";
       books.dataset.panel = "books";
       books.appendChild(panels[1]);
-      content.append(overview, add, books);
+      const analytics = document.createElement("section");
+      analytics.className = "admin-section";
+      analytics.dataset.panel = "analytics";
+      analytics.innerHTML = '<div class="overview-cards"><div class="overview-card"><i class="fa-solid fa-eye"></i><strong id="analyticsViews">—</strong><span>Book views</span></div><div class="overview-card"><i class="fa-solid fa-arrow-up-right-from-square"></i><strong id="analyticsClicks">—</strong><span>Buy link clicks</span></div></div><div class="panel"><h2>Book performance</h2><p class="subtitle">Engagement measured from this website. Buy clicks are not confirmed purchases.</p><div id="analyticsTable"><p class="subtitle">Loading analytics…</p></div></div>';
+      content.append(overview, add, books, analytics);
       layout.append(sidebar, content);
+
+      async function loadAnalytics() {
+        const host = document.getElementById("analyticsTable");
+        const token = sessionStorage.getItem("jm_admin_session_token");
+        host.textContent = "Loading analytics…";
+        try {
+          const response = await fetch("/api/analytics", { headers: { Authorization: "Bearer " + (token || "") } });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not load analytics.");
+          document.getElementById("analyticsViews").textContent = Number(data.totals?.views || 0).toLocaleString();
+          document.getElementById("analyticsClicks").textContent = Number(data.totals?.buy_clicks || 0).toLocaleString();
+          const table = document.createElement("table");
+          table.style.width = "100%";
+          table.style.borderCollapse = "collapse";
+          const head = document.createElement("tr");
+          ["Book", "Views", "Buy clicks"].forEach(label => {
+            const th = document.createElement("th");
+            th.textContent = label;
+            th.style.textAlign = "left";
+            th.style.padding = "12px 8px";
+            head.appendChild(th);
+          });
+          table.appendChild(head);
+          (data.books || []).forEach(book => {
+            const row = document.createElement("tr");
+            [book.title, Number(book.views || 0).toLocaleString(), Number(book.buy_clicks || 0).toLocaleString()].forEach(value => {
+              const cell = document.createElement("td");
+              cell.textContent = String(value ?? "");
+              cell.style.padding = "12px 8px";
+              cell.style.borderTop = "1px solid var(--dash-line)";
+              row.appendChild(cell);
+            });
+            table.appendChild(row);
+          });
+          host.replaceChildren(table);
+        } catch (error) {
+          host.textContent = error.message || "Analytics unavailable.";
+        }
+      }
       topbar.after(welcome, layout);
       sidebar.querySelectorAll("[data-section]").forEach(button => {
         button.addEventListener("click", () => {
           const target = button.dataset.section;
           sidebar.querySelectorAll("[data-section]").forEach(item => item.classList.toggle("active", item === button));
           content.querySelectorAll(".admin-section").forEach(section => section.classList.toggle("active", section.dataset.panel === target));
+          if (target === "analytics") loadAnalytics();
         });
       });
       const themeButton = sidebar.querySelector("#themeToggle");
@@ -815,16 +859,17 @@
           return;
         }
 
+        const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
         listEl.innerHTML = cachedBooks.map(b => {
           const coverLabel = b.cover_url && b.cover_url.startsWith("data:image/")
             ? "Uploaded 600×900 Cover"
-            : b.cover_url;
+            : escapeHTML(b.cover_url);
           return `
             <div class="book-row">
               <div class="book-meta">
-                <strong>${b.title}</strong>
+                <strong>${escapeHTML(b.title)}</strong>
                 <span class="badge">${b.section === "other_authors" ? "Other Authors" : "My Books"}</span><br/>
-                <small>By ${b.author}${b.status ? " • " + b.status : ""} • ${coverLabel}</small>
+                <small>By ${escapeHTML(b.author)}${b.status ? " • " + escapeHTML(b.status) : ""} • ${coverLabel}</small>
               </div>
               <div class="row-actions">
                 <button type="button" class="btn-edit" onclick="startEditBook(${b.id})">
