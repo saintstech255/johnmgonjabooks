@@ -94,26 +94,72 @@ const otherAuthorsBooks = [
   }
 ];
 
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function safeHttpUrl(value) {
+  try {
+    const url = new URL(String(value), window.location.href);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : "#";
+  } catch {
+    return "#";
+  }
+}
+
+function trackBookEvent(bookId, eventName) {
+  if (!bookId || !["book_view", "buy_click"].includes(eventName)) return;
+  const payload = JSON.stringify({ book_id: Number(bookId), event: eventName });
+  fetch("/api/analytics/event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+    keepalive: true
+  }).catch(() => {});
+}
+
+function watchBookViews(root) {
+  if (!("IntersectionObserver" in window)) return;
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        const id = entry.target.dataset.bookId;
+        if (id && !entry.target.dataset.viewTracked) {
+          entry.target.dataset.viewTracked = "true";
+          trackBookEvent(id, "book_view");
+        }
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.45 });
+  root.querySelectorAll(".book[data-book-id]").forEach((card) => observer.observe(card));
+}
+
 function renderOtherBooksList(booksList) {
   const grid = document.getElementById("recommended-books-grid");
   if (!grid) return;
 
   grid.innerHTML = booksList.map(book => {
-    const cover = book.cover_url || book.cover;
-    const note = book.description || book.note;
-    const buyLink = book.buy_url || book.link || "#";
-    const meta = book.author
-      ? `<p><strong>By ${book.author}</strong>${book.status ? ` • <em>${book.status}</em>` : ""}<br><br>${note}</p>`
+    const cover = safeHttpUrl(book.cover_url || book.cover);
+    const note = escapeHTML(book.description || book.note || "");
+    const title = escapeHTML(book.title || "Untitled");
+    const author = escapeHTML(book.author || "");
+    const status = escapeHTML(book.status || "");
+    const buyLink = safeHttpUrl(book.buy_url || book.link || "#");
+    const meta = author
+      ? `<p><strong>By ${author}</strong>${status ? ` • <em>${status}</em>` : ""}<br><br>${note}</p>`
       : `<p>${note}</p>`;
 
     return `
-      <article class="book reveal" data-title="${book.title}">
-        <img src="${cover}" alt="Cover of ${book.title}" width="600" height="900" loading="lazy">
-        <h3>${book.title}</h3>
+      <article class="book reveal" data-title="${title}" ${book.id ? `data-book-id="${Number(book.id)}"` : ""}>
+        <img src="${cover}" alt="Cover of ${title}" width="600" height="900" loading="lazy">
+        <h3>${title}</h3>
         ${meta}
-        ${buyLink && buyLink !== "#" ? `
+        ${buyLink !== "#" ? `
           <div class="actions">
-            <a class="btn btn-amz" href="${buyLink}" target="_blank" rel="noopener">
+            <a class="btn btn-amz" href="${buyLink}" target="_blank" rel="noopener" ${book.id ? `data-buy-book="${Number(book.id)}"` : ""}>
               <i class="fa-solid fa-bag-shopping"></i> Get Book
             </a>
           </div>
@@ -123,6 +169,7 @@ function renderOtherBooksList(booksList) {
   }).join("");
 
   observeReveals(grid);
+  watchBookViews(grid);
 }
 
 function renderMyBooksFromD1(booksList) {
@@ -130,17 +177,23 @@ function renderMyBooksFromD1(booksList) {
   if (!myBooksGrid || !booksList.length) return;
 
   myBooksGrid.innerHTML = booksList.map(book => {
-    const meta = book.author
-      ? `<p><strong>By ${book.author}</strong>${book.status ? ` • <em>${book.status}</em>` : ""}<br><br>${book.description}</p>`
-      : `<p>${book.description}</p>`;
+    const title = escapeHTML(book.title || "Untitled");
+    const author = escapeHTML(book.author || "");
+    const status = escapeHTML(book.status || "");
+    const description = escapeHTML(book.description || "");
+    const cover = safeHttpUrl(book.cover_url);
+    const buyLink = safeHttpUrl(book.buy_url);
+    const meta = author
+      ? `<p><strong>By ${author}</strong>${status ? ` • <em>${status}</em>` : ""}<br><br>${description}</p>`
+      : `<p>${description}</p>`;
 
     return `
-      <article class="book reveal" data-title="${book.title}">
-        <img src="${book.cover_url}" alt="Cover of ${book.title}" width="600" height="900" loading="lazy">
-        <h3>${book.title}</h3>
+      <article class="book reveal" data-title="${title}" data-book-id="${Number(book.id)}">
+        <img src="${cover}" alt="Cover of ${title}" width="600" height="900" loading="lazy">
+        <h3>${title}</h3>
         ${meta}
         <div class="actions">
-          <a class="btn btn-amz" href="${book.buy_url}" target="_blank" rel="noopener">
+          <a class="btn btn-amz" href="${buyLink}" target="_blank" rel="noopener" data-buy-book="${Number(book.id)}">
             <i class="fa-solid fa-bag-shopping"></i> Buy Here
           </a>
         </div>
@@ -149,7 +202,13 @@ function renderMyBooksFromD1(booksList) {
   }).join("");
 
   observeReveals(myBooksGrid);
+  watchBookViews(myBooksGrid);
 }
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-buy-book]");
+  if (link) trackBookEvent(link.dataset.buyBook, "buy_click");
+});
 
 async function initBooks() {
   // Kwanza onyesha list ya fallback ili ukurasa uwe tayari mara moja
